@@ -62,12 +62,18 @@ static bool in_range(const Sudoku *s,int r,int c) {
     So row_used is only freed
 */
 void sudoku_destroy(Sudoku *s) {
-    if (!s) return;
+    // NULL-safe: nothing to destroy.
+    if (s == NULL)
+        return;
 
+    // Free dynamically allocated cell storage.
     free(s->cells);
+
+    // Free the shared allocation containing:
+    // row_used, col_used and box_used.
     free(s->row_used);
 
-    // Release the structure
+    // Free the Sudoku structure itself.
     free(s);
 }
 
@@ -247,4 +253,22 @@ bool sudoku_can_place(const Sudoku *s,int r, int c, int v) {
 
     SudokuMask cand = sudoku_candidates(s,r,c);
     return (cand >> (v-1)) &1u;
+}
+
+
+/*  --------------          Filled Board            ----------------
+    Checks whether every cell is filled
+
+    Parameters :
+        s - Board
+
+    Returns :
+        true -> All cells are filled
+        false -> Board is incomplete or pointer is invalid
+    
+    
+    Do not guarantee Solution is correct or not that has to be checked seperately
+*/
+bool sudoku_is_complete(const Sudoku *s) {
+    return s && s->filled == s->n *s->n;
 }
