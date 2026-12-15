@@ -103,6 +103,8 @@ Sudoku *sudoku_create(int n) {
     // Initialize
     Sudoku *s = calloc(1,sizeof *s);
 
+    if (!s) return NULL;
+
     // Allocate memory for n*n cells
     s->cells = calloc((size_t) n*n , sizeof *s->cells);
 
@@ -271,4 +273,113 @@ bool sudoku_can_place(const Sudoku *s,int r, int c, int v) {
 */
 bool sudoku_is_complete(const Sudoku *s) {
     return s && s->filled == s->n *s->n;
+}
+
+
+//  ======================================================================
+//  ----------       Board Modification Function        ------------------
+//  ======================================================================
+
+/*  --------------                  Set Value        ----------------
+    Places value in empty cell
+
+    Parameters :
+        s - Board
+        r - Row index (0 to n-1)
+        c - Column index (0 to n-1)
+        v - Value to be placed (1 to n)
+    
+    Returns:
+        Sudoku Status
+
+    Board must remain consistent after successful calls
+    Board is modified only after all validation succeed
+*/
+SudokuStatus sudoku_set(Sudoku *s,int r, int c, int v) {
+    // Null pointer
+    if (!s) return SUDOKU_ERR_NULL;
+
+    // Validate coordinates
+    if (!in_range(s,r,c)) return SUDOKU_ERR_RANGE;
+    if (v<1 || v> s->n) return SUDOKU_ERR_RANGE;
+
+    // Ensure empty cell
+    if (s->cells[r*s->n + c]) return SUDOKU_ERR_OCCUPIED;
+
+    // Generate bitmask
+    SudokuMask bit = 1u << (v-1);
+
+    // Determine subgrid
+    int b=sudoku_box_of(s,r,c);
+
+
+    // Check if value exist in row,col,box
+    if ((s->row_used[r] | s->col_used[c] | s->box_used[b]) & bit) return SUDOKU_ERR_CONFLICT;
+
+    // Store value
+    s->cells[r*s->n+c] = (uint8_t)v;
+
+    // Update constraint mask
+    s->row_used[r] |= bit;
+    s->col_used[c] |= bit;
+    s->box_used[b] |= bit;
+    s->filled++;
+
+    return SUDOKU_OK;
+}
+
+/*  --------------                  Reset Value        ----------------
+    Places value in empty cell
+
+    Parameters :
+        s - Board
+        r - Row index (0 to n-1)
+        c - Column index (0 to n-1)
+    
+    Returns:
+        Sudoku Status
+
+    Board must remain consistent after successful calls
+    Clearing assumes board invariant is maintained
+    Passing an empty cell should be successful no-op
+*/
+SudokuStatus sudoku_clear(Sudoku *s, int r, int c) {
+    // Null pointer
+    if (!s) return SUDOKU_ERR_NULL;
+
+    // Validate coordinates
+    if (!in_range(s,r,c)) return SUDOKU_ERR_RANGE;
+    
+    // Existing cell value
+    int v = s->cells[r * s->n +c];
+
+    // Already empty cell
+    if (!v) return SUDOKU_OK;
+
+    // Generate new bit mask
+    SudokuMask bit = ~(1u << (v-1));
+
+    // Clear constraint masks
+    s->row_used[r] &= bit;
+    s->col_used[c] &= bit;
+
+    int b= sudoku_box_of(s,r,c);
+    s->box_used[b] &= bit;
+
+    // Mark cell as empty
+    s->cells[r*s->n + c] =0;
+    s->filled--;
+
+    return SUDOKU_OK;
+}
+
+
+//  ======================================================================
+//  ----------              ERROR Messages              ------------------
+//  ======================================================================
+const char *sudoku_status_str(SudokuStatus st) {
+    static const char *const msg[] = {
+        "ok", "null pointer", "out of range", "cell occupied", "conflict"
+    };
+    return (st >= 0 && st <= SUDOKU_ERR_CONFLICT) ? msg[st] : "unknown";
 }
