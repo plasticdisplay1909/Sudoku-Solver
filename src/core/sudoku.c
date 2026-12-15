@@ -62,7 +62,7 @@ static bool in_range(const Sudoku *s,int r,int c) {
     So row_used is only freed
 */
 void sudoku_destroy(Sudoku *s) {
-    if (!s) return ;
+    if (!s) return;
 
     free(s->cells);
     free(s->row_used);
@@ -153,3 +153,98 @@ Sudoku *sudoku_clone(const Sudoku *s) {
     return c;
 }
 
+
+//  ======================================================================
+//  ----------              Board Query Function        ------------------
+//  ======================================================================
+
+/*  --------------          Value stored at Cell        ------------------
+    Parameters :
+        s - Sudoku Board
+        r - Row index
+        c - Column index
+    
+    Returns : 
+        -1 -> Invalid
+        0  -> EMpty cell
+        1 to n -> Stored value
+    
+    Indexing : 
+        index = row * n + col
+*/
+int sudoku_get(const Sudoku *s,int r,int c) {
+    if (!in_range(s,r,c)) return -1;
+    return s->cells[r*s->n+c];
+}
+
+/*  --------------          Subgrid - Cell convert        ------------------
+    Calculate which subgrid contain a cell
+    It assumes valid input parameters so check before calling
+
+    Parameters :
+        s - Sudoku Board
+        r - Row index
+        c - Column index
+    
+    Formula :
+        box_index = (r/box)*box +(c/box);
+*/
+int sudoku_box_of(const Sudoku *s,int r,int c) {
+    return (r/ s->box) * (s->box) + (c/ s->box);
+}
+
+/*  -------------           Candidates Value            -------------------
+    Calculate possible candidate value for an empty cell
+
+    
+    Parameters :
+        s - Board
+        r - Row index (0 to n-1)
+        c - Column index (0 to n-1)
+    
+    Returns :
+        Bitmask containing all the possible values
+        0 if cell is occupied or argument is invalid
+
+    Efficient as it uses bitwise operator rather than scanning the board
+*/
+SudokuMask sudoku_candidates(const Sudoku *s,int r,int c) {
+    // Invalid positions
+    if (!in_range(s,r,c)) return 0;
+
+    // Already filled cells
+    if (s->cells[r * s->n +c]) return 0;
+
+    // Generate a mask containing all valid numbers
+    // For n=9 -> full = 111111111  == 511
+    SudokuMask full = (1u<< s->n) -1u;
+
+    SudokuMask used = s->row_used[r] | s->col_used[c] | s->box_used[sudoku_box_of(s,r,c)];
+
+    // Remove used numbers
+    return full & ~used;
+}
+
+/*  -------------           Valid Placement             -------------------
+    Check whether a particular value can be placed in a cell
+    
+    Parameters :
+        s - Board
+        r - Row index (0 to n-1)
+        c - Column index (0 to n-1)
+        v - Value to be placed (1 to n)
+    
+    Returns :
+        true -> Legal Placement
+        false -> Invalid position/value or constraint conflict
+*/
+bool sudoku_can_place(const Sudoku *s,int r, int c, int v) {
+    // Valid coordinates
+    if (!in_range(s,r,c)) return false;
+
+    // Invalid value
+    if (v<1 || v>s->n ) return false;
+
+    SudokuMask cand = sudoku_candidates(s,r,c);
+    return (cand >> (v-1)) &1u;
+}
