@@ -158,6 +158,7 @@ Sudoku *sudoku_clone(const Sudoku *s);
 */
 void *sudoku_destroy(Sudoku *s);
 
+
 //  ==================================================================
 /*  ---------------         Query Function          ------------------
     Retrive board information without modifying the Sudoku
@@ -191,5 +192,51 @@ int sudoku_get(const Sudoku *s,int r, int c);
         box_index = (r/box)*box + (c/box)
 */
 int sudoku_box_of(const Sudoku *s,int r, int c);
+
+/*  --------------          Candidates              ----------------
+    Calculates all valid candidates of an empty cell
+
+    Parameters :
+        s - Board
+        r - Row index (0 to n-1)
+        c - Column index (0 to n-1)
+    
+    Returns :
+        Bitmask containing all the possible values
+        0 if cell is occupied or argument is invalid
+*/
+SudokuMask sudoku_candidates(const Sudoku *s, int r, int c);
+
+/*  --------------          Valid Placements        ----------------
+    Check whether a value can be placed in specified cell
+    This function do not modify the board
+
+    Parameters :
+        s - Board
+        r - Row index (0 to n-1)
+        c - Column index (0 to n-1)
+        v - Value to be placed (1 to n)
+    
+    Returns :
+        true -> Legal Placement
+        false -> Invalid position/value or constraint conflict
+*/
+bool sudoku_can_place(const Sudoku *s,int r, int c, int v);
+
+/*  --------------          Filled Board            ----------------
+    Checks whether every cell is filled
+
+    Parameters :
+        s - Board
+
+    Returns :
+        true -> All cells are filled
+        false -> Board is incomplete or pointer is invalid
+    
+    
+    Do not guarantee Solution is correct or not that has to be checked seperately
+*/
+bool sudoku_is_complete(const Sudoku *s);
+
 
 #endif
