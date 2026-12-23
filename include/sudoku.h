@@ -22,6 +22,8 @@
 #include <stdbool.h>                // Contains bool(true,false)
 #include <stdint.h>                 // Contains int types
 
+#define SUDOKU_MAX_N 16
+
 
 /* ---------------       BitMask representation      ------------------------
     uint32_t gives required 16 bit for maximum required board size
