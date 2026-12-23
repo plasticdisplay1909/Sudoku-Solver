@@ -279,4 +279,5 @@ SudokuStatus sudoku_clear(Sudoku *s, int r, int c);
 //  ----------              ERROR Messages              ------------------
 //  ======================================================================
 const char *sudoku_status_str(SudokuStatus st);
+
 #endif

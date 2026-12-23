@@ -198,6 +198,8 @@ int sudoku_get(const Sudoku *s,int r,int c) {
         box_index = (r/box)*box +(c/box);
 */
 int sudoku_box_of(const Sudoku *s,int r,int c) {
+    if (! in_range(s,r,c)) return -1;
+    
     return (r/ s->box) * (s->box) + (c/ s->box);
 }
 
