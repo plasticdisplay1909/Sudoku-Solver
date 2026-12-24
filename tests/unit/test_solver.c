@@ -1,5 +1,6 @@
-#include <stdio.h>      // printf()
-#include <string.h>     // memcmp()
+
+#include <stdio.h>
+#include <string.h>
 
 #include "solver.h"
 #include "validator.h"
@@ -28,59 +29,29 @@ static int fails = 0;
         - Increments failure count if condition is false.
         - Prints failure location and failed condition.
 */
-#define CHECK(cond) do { \
-    checks++; \
-    if (!(cond)) { \
-        fails++; \
-        printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); \
-    } \
-} while (0)
+#define CHECK(cond) do { checks++; if (!(cond)) { fails++; printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); } } while (0)
 
 
 // ======================================================================
 //                      Test Puzzle Data
 // ======================================================================
 
-/*
-    Easy Sudoku puzzle.
+//  Known easy Sudoku puzzle. Used to test basic solving and solution correctness.
+static const char *EASY =   "53..7....6..195....98....6.8...6...34..8.3..17...2...6.6....28....419..5....8..79";
 
-    '.' represents an empty cell.
-
-    Used to test:
-        - Basic solving.
-        - Correct solution generation.
-        - Solver statistics.
-        - Preservation of original puzzle.
-*/
-static const char *EASY =
-    "53..7....6..195....98....6.8...6...34..8.3..17...2...6.6....28....419..5....8..79";
+// Known completely solved Sudoku puzzle. Used as the expected solution for EASY.
+static const char *SOLVED = "534678912672195348198342567859761423426853791713924856961537284287419635345286179";
 
 
-/*
-    Known completely solved 9x9 Sudoku.
-
-    Used as the expected solution for EASY.
-*/
-static const char *SOLVED =
-    "534678912672195348198342567859761423426853791713924856961537284287419635345286179";
-
-
-/*
-    Valid-looking but unsolvable Sudoku puzzle.
-
-    Used to verify that the solver correctly identifies
-    a puzzle with no possible solution.
-*/
-static const char *UNSOLVABLE =
-    "12345678.........9..............................................................";
+//Valid-looking but unsolvable Sudoku puzzle. Used to test zero-solution detection.
+static const char *UNSOLVABLE = "12345678.........9..............................................................";
 
 
 // ======================================================================
-//                      Test Helper Functions
+//                      Helper Function
 // ======================================================================
 
-/*
-    Convert a text-based Sudoku puzzle into a Sudoku board.
+/*  Convert a text-based Sudoku puzzle into a Sudoku board.
 
     Parameters:
         s - Puzzle string containing 81 characters
@@ -94,11 +65,10 @@ static const char *UNSOLVABLE =
         Release using sudoku_destroy().
 */
 static Sudoku *load(const char *s) {
-
-    Sudoku *p = NULL;
+    Sudoku *p=NULL;
     ValidationReport r;
 
-    validator_parse_string(s, 9, &p, &r);
+    validator_parse_string(s,9,&p,&r);
 
     return p;
 }
@@ -108,11 +78,7 @@ static Sudoku *load(const char *s) {
 //                      Solver Algorithm Tests
 // ======================================================================
 
-/*
-    Execute common test cases against a solver algorithm.
-
-    Parameters:
-        alg - Solver implementation being tested
+/*  Execute common test cases against a solver algorithm.
 
     Test cases:
 
@@ -123,7 +89,6 @@ static Sudoku *load(const char *s) {
 
         2. Unsolvable puzzle:
            - Solver reports no solution.
-           - No solution board is returned.
 
         3. Multiple-solution puzzle:
            - Empty board has multiple solutions.
@@ -139,43 +104,41 @@ static void test_solver(const Solver *alg) {
 
     printf("-- testing %s\n", alg->name);
 
-    // Initialize default solver options.
     SolverOptions o = solver_options_default();
-
     SolverResult res;
 
 
     // ------------------------------------------------------------------
-    // Test 1: Solve an easy puzzle
+    // Test 1: Easy puzzle
     // ------------------------------------------------------------------
 
     Sudoku *p = load(EASY);
     Sudoku *want = load(SOLVED);
 
-    // Record original filled-cell count.
+    CHECK(p != NULL);
+    CHECK(want != NULL);
+
+    if (!p || !want) {
+        sudoku_destroy(p);
+        sudoku_destroy(want);
+        return;
+    }
+
     int before = p->filled;
 
-    // Execute solver.
     CHECK(solver_run(alg, p, &o, &res) == SOLVER_SOLVED);
 
-    // Compare generated solution with expected solution.
-    CHECK(
-        res.solution &&
-        memcmp(res.solution->cells, want->cells, 81) == 0
-    );
+    CHECK(res.solution != NULL);
 
-    // Original puzzle must remain unchanged.
+    if (res.solution) {
+        CHECK(memcmp(res.solution->cells, want->cells, 81) == 0);
+    }
+
     CHECK(p->filled == before);
 
-    // Solver must record meaningful execution statistics.
-    CHECK(
-        res.stats.recursive_calls > 0 ||
-        res.stats.placements > 0
-    );
+    CHECK(res.stats.recursive_calls > 0 || res.stats.placements > 0);
 
-    // Release result and input boards.
     solver_result_free(&res);
-
     sudoku_destroy(p);
     sudoku_destroy(want);
 
@@ -188,57 +151,43 @@ static void test_solver(const Solver *alg) {
 
     CHECK(p != NULL);
 
-    // Solver must exhaust the search space without finding a solution.
-    CHECK(solver_run(alg, p, &o, &res) == SOLVER_UNSOLVABLE);
+    if (p) {
+        CHECK(solver_run(alg, p, &o, &res) == SOLVER_UNSOLVABLE);
 
-    CHECK(
-        res.solution == NULL &&
-        res.solutions_found == 0
-    );
+        CHECK(res.solution == NULL);
+        CHECK(res.solutions_found == 0);
 
-    solver_result_free(&res);
-    sudoku_destroy(p);
+        solver_result_free(&res);
+        sudoku_destroy(p);
+    }
 
 
-    // ------------------------------------------------------------------
     // Test 3: Multiple-solution puzzle
-    // ------------------------------------------------------------------
-
-    // An empty Sudoku board has multiple valid solutions.
     p = sudoku_create(9);
+    CHECK(p != NULL);
+    if (p) {
+        o.max_solutions = 2;
+        CHECK(solver_run(alg, p, &o, &res) == SOLVER_MULTIPLE);
+        CHECK(res.solutions_found == 2);
 
-    // Request up to two solutions.
-    o.max_solutions = 2;
-
-    CHECK(solver_run(alg, p, &o, &res) == SOLVER_MULTIPLE);
-
-    // Solver must identify at least two solutions.
-    CHECK(res.solutions_found == 2);
-
-    solver_result_free(&res);
-    sudoku_destroy(p);
+        solver_result_free(&res);
+        sudoku_destroy(p);
+    }
 
 
-    // ------------------------------------------------------------------
     // Test 4: Already solved puzzle
-    // ------------------------------------------------------------------
-
     o.max_solutions = 1;
-
     p = load(SOLVED);
+    CHECK(p != NULL);
+    if (p) {
+        CHECK(solver_run(alg, p, &o, &res) == SOLVER_SOLVED);
 
-    // A valid completed board should be accepted immediately.
-    CHECK(solver_run(alg, p, &o, &res) == SOLVER_SOLVED);
-
-    solver_result_free(&res);
-    sudoku_destroy(p);
+        solver_result_free(&res);
+        sudoku_destroy(p);
+    }
 
 
-    // ------------------------------------------------------------------
     // Test 5: Invalid arguments
-    // ------------------------------------------------------------------
-
-    // NULL puzzle must return argument error.
     CHECK(solver_run(alg, NULL, &o, &res) == SOLVER_ERR_ARG);
 }
 
@@ -247,13 +196,7 @@ static void test_solver(const Solver *alg) {
 //                      Main Test Runner
 // ======================================================================
 
-/*
-    Execute tests against every registered solver.
-
-    Behaviour:
-        - Checks whether any solvers are registered.
-        - Runs common test cases for each registered algorithm.
-        - Displays final test summary.
+/*  Execute tests against every registered solver.
 
     Returns:
         0 - All tests passed
@@ -261,16 +204,14 @@ static void test_solver(const Solver *alg) {
 */
 int main(void) {
 
-    // Check solver registry.
-    if (solver_count() == 0)
+    if (solver_count() == 0) {
         printf("no solvers registered yet\n");
+    }
 
-    // Test every registered algorithm.
     for (int i = 0; i < solver_count(); i++) {
         test_solver(solver_at(i));
     }
 
-    // Display final test summary.
     printf("\n%d checks, %d failed\n", checks, fails);
 
     return fails ? 1 : 0;
